@@ -51,19 +51,19 @@ function draw(fit){
  $('ages').innerHTML=AG.map((t,i)=>`<button data-a="${i}" aria-pressed="${!offA.has(i)}">${t}</button>`).join('');$('bands').innerHTML=B.map((b,i)=>`<button data-b="${i}" aria-pressed="${!offB.has(i)}"><i style="background:${b[2]}"></i>${b[1]}</button>`).reverse().join('');
  const bad=D.filter(d=>d.lat==null),q=D.filter(d=>d.lat!=null&&d.check);
  $('todo').innerHTML=(bad.length?'<span>못 찾은 단지, 누른 뒤 지도에서 자리를 눌러 주세요:</span>':'')+bad.map(d=>`<button data-i="${D.indexOf(d)}" aria-pressed="${pick===d}">${esc(d.name)}</button>`).join('')+(q.length?'<span>위치 확인 필요(점선 카드):</span>':'')+q.map(d=>`<button data-c="${D.indexOf(d)}">${esc(d.name)} → ${esc(d.found)}</button><button data-ok="${D.indexOf(d)}">맞아요</button><button data-i="${D.indexOf(d)}" aria-pressed="${pick===d}">다시 찍기</button>`).join('');
- if(!map)return;map.relayout?.();O.forEach(o=>o.setMap(null));O=[];const b=new kakao.maps.LatLngBounds();let n=0;
+ if(!map)return;map.relayout?.();O.forEach(o=>o.ov.setMap(null));O=[];const b=new kakao.maps.LatLngBounds();let n=0;
  for(const d of D){if(d.lat==null||(d.units||0)<+$('units').value||offA.has(age(d))||offB.has(band(d.sale)))continue;const e=document.createElement('div');e.className='card'+(d.check?' q':'')+(sel.includes(d)?' on':'');e.style.borderColor=col(d.sale);
   e.innerHTML=`<b>${esc(d.name)}</b>`+cells(d,small);
   const w=document.createElement('div');w.className='pt';w.append(document.createElement('i'),document.createElement('u'),e);
-  const o=new kakao.maps.CustomOverlay({map,position:LL(d),content:w,xAnchor:0,yAnchor:0,clickable:true});o.d=d;o.w=w;e.onclick=()=>{o.setZIndex(z++);if(cmp)choose(d)};O.push(o);b.extend(LL(d));n++}
+  const ov=new kakao.maps.CustomOverlay({map,position:LL(d),content:w,xAnchor:0,yAnchor:0,clickable:true});e.onclick=()=>{ov.setZIndex(z++);if(cmp)choose(d)};O.push({ov,d,el:w});b.extend(LL(d));n++}
  if(fit&&n)map.setBounds(b);place()}
 function place(){if(!map||!O.length)return;const pj=map.getProjection(),P=O.map(o=>{const p=pj.containerPointFromCoords(LL(o.d));return{o,x:p.x,y:p.y}}),done=[];
- for(const p of P){const c=p.o.w.lastChild,w=c.offsetWidth,h=c.offsetHeight;let lo=1e9,best=null;
+ for(const p of P){const c=p.o.el.lastChild,w=c.offsetWidth,h=c.offsetHeight;let lo=1e9,best=null;
   for(let r=8;r<130;r+=20)for(let a=0;a<16;a++){const t=a*Math.PI/8,x=p.x+Math.cos(t)*(r+w/2)-w/2,y=p.y+Math.sin(t)*(r+h/2)-h/2;let s=r;
    for(const q of done){const ox=Math.min(x+w,q.x+q.w)-Math.max(x,q.x)+3,oy=Math.min(y+h,q.y+q.h)-Math.max(y,q.y)+3;if(ox>0&&oy>0)s+=1000+ox*oy}
    for(const q of P)if(q.x>x-6&&q.x<x+w+6&&q.y>y-6&&q.y<y+h+6)s+=200;
    if(s<lo){lo=s;best={x,y,w,h}}}
-  done.push(best);const dx=best.x-p.x,dy=best.y-p.y,ex=dx+w/2,ey=dy+h/2,l=p.o.w.firstChild;c.style.left=dx+'px';c.style.top=dy+'px';l.style.width=Math.hypot(ex,ey)+'px';l.style.transform=`rotate(${Math.atan2(ey,ex)}rad)`}}
+  done.push(best);const dx=best.x-p.x,dy=best.y-p.y,ex=dx+w/2,ey=dy+h/2,l=p.o.el.firstChild;c.style.left=dx+'px';c.style.top=dy+'px';l.style.width=Math.hypot(ex,ey)+'px';l.style.transform=`rotate(${Math.atan2(ey,ex)}rad)`}}
 let z=10;
 const num=v=>parseFloat(String(v??'').replace(/[^\d.]/g,''))||0,won=v=>{const n=num(v);return n>0&&n<100?Math.round(n*10000):n};
 function parse(rows){const n=r=>Array.from(r,c=>String(c??'').replace(/\s/g,''));
@@ -77,11 +77,13 @@ function parse(rows){const n=r=>Array.from(r,c=>String(c??'').replace(/\s/g,''))
  if(!M.size)throw Error('매매가가 적힌 단지가 없어요.');return [...M.values()]}
 const norm=s=>String(s).replace(/\(.*?\)|아파트|\s/g,'').toLowerCase();
 const search=q=>new Promise((ok,no)=>ps.keywordSearch(q,(r,s)=>s===kakao.maps.services.Status.OK?ok(r):s===kakao.maps.services.Status.ZERO_RESULT?ok([]):no(Error('카카오 장소 검색이 실패했어요. 사용량이나 키 설정을 확인해 주세요.'))));
-async function locate(d){const area=d.area||$('region').value.trim(),town=d.dong||area.split(/\s+/).pop()||'';
- const base=d.name.replace(/\(.*?\)/g,'').trim();let r=await search(`${area} ${base}`.trim());if(!r.length)r=await search(`${area} ${base} 아파트`.trim());
- const inTown=p=>!town||(p.address_name+' '+p.road_address_name).includes(town),apt=p=>/아파트|주상복합|오피스텔/.test(p.category_name);
- const c=r.filter(p=>inTown(p)&&apt(p)),same=c.find(p=>norm(p.place_name)===norm(d.name)),p=same||c[0];
- if(!p)return;d.lat=+p.y;d.lng=+p.x;d.found=p.place_name;d.check=!same}
+async function locate(d){const area=d.area||$('region').value.trim(),town=d.dong||area.split(/\s+/).pop()||'',wide=area.split(/\s+/).filter(x=>x!==town).join(' '),gu=wide.split(/\s+/).pop()||'';
+ const base=d.name.replace(/\(.*?\)/g,'').trim(),stem=town.replace(/\d*(동|읍|면|가|리)$/,''),nm=x=>{const n=norm(x);return stem.length>1&&n.startsWith(stem)&&n.length>stem.length+1?n.slice(stem.length):n},hit=p=>nm(p.place_name)===nm(d.name);
+ const addr=p=>p.address_name+' '+p.road_address_name,apt=p=>/아파트|주상복합|오피스텔/.test(p.category_name);
+ let r=await search(`${area} ${base}`.trim());if(!r.length)r=await search(`${area} ${base} 아파트`.trim());
+ const c=r.filter(p=>apt(p)&&(!town||addr(p).includes(town)));let p=c.find(hit),sure=!!p;
+ if(!p&&gu&&gu!==town){const f=x=>x.find(p=>apt(p)&&addr(p).includes(gu)&&norm(p.place_name)===norm(d.name));p=f(r)||f(await search(`${wide} ${base}`))}
+ p??=c[0];if(!p)return;d.lat=+p.y;d.lng=+p.x;d.check=!sure;d.found=p.place_name+(town&&!addr(p).includes(town)?` (${p.address_name.split(' ').slice(2,3).join('')})`:'')}
 $('file').onchange=async e=>{const file=e.target.files[0];e.target.value='';if(!file)return;if(!ps){say('먼저 카카오 지도가 열려야 해요. 키와 도메인 설정을 확인해 주세요.');return}
  try{if(!window.XLSX){say('엑셀 읽기 도구를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.');return}
   const buf=await file.arrayBuffer();let wb;if(/\.csv$/i.test(file.name)){let t;try{t=new TextDecoder('utf-8',{fatal:true}).decode(buf)}catch{t=new TextDecoder('euc-kr').decode(buf)}wb=XLSX.read(t,{type:'string'})}else wb=XLSX.read(buf);
@@ -89,7 +91,7 @@ $('file').onchange=async e=>{const file=e.target.files[0];e.target.value='';if(!
   if(out.some(d=>!d.area)&&!$('region').value.trim()){say('엑셀에 동 이름이 없어요. 위쪽 동네 이동 칸에 동네 이름을 적고 다시 올려 주세요.');return}
   if(out.length>300){say(`단지가 ${out.length}곳이에요. 한 번에 300곳까지만 올려 주세요.`);return}
   const old=new Map(D.map(d=>[d.key,d]));let i=0,fail=null;
-  for(const d of out){const o=old.get(d.key);if(o?.lat!=null)Object.assign(d,{lat:o.lat,lng:o.lng,found:o.found,check:o.check});else if(!fail){say(`단지 위치를 찾는 중이에요. ${++i}번째: ${d.name}`);try{await locate(d)}catch(x){fail=x}await new Promise(r=>setTimeout(r,120))}}
+  for(const d of out){const o=old.get(d.key);if(o?.lat!=null&&!o.check)Object.assign(d,{lat:o.lat,lng:o.lng,found:o.found,check:o.check});else if(!fail){say(`단지 위치를 찾는 중이에요. ${++i}번째: ${d.name}`);try{await locate(d)}catch(x){fail=x}await new Promise(r=>setTimeout(r,120))}}
   D=out;pick=null;keep();draw(true);const bad=D.filter(d=>d.lat==null).length,q=D.filter(d=>d.check).length;
   say(fail?fail.message:`${D.length}곳 중 ${D.length-bad}곳을 지도에 올렸어요.`+(bad?` ${bad}곳은 못 찾았어요.`:'')+(q?` ${q}곳은 위치를 확인해 주세요.`:''))
  }catch(x){say(x?.message||'파일을 읽지 못했어요.')}};
