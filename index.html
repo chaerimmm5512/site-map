@@ -197,12 +197,12 @@ const PY=3.3058,r1=n=>Math.round(n*100)/100;
 // 면적 칸: "110/84", "84㎡(33평)", "84A" 같은 표기를 전용(㎡)과 평형(평)으로 나눔
 function size(ex,py,he,hp){let e=0,p=0;const E=nums(ex),P=nums(py),both=/공급.*전용/.test(he);
  if(both&&E.length>1){e=E[1];p=E[0]/PY}else if(E.length){e=E[0];if(/전용.*(평)/.test(he)&&!/㎡|m/i.test(he)&&e<60)e*=PY;const q=String(ex).match(/(\d+(?:\.\d+)?)\s*평/);if(q&&E.length>1)p=+q[1]}
- if(P.length){const t=String(py),q=t.match(/(\d+(?:\.\d+)?)\s*평/);if(q)p=+q[1];else if(P.length>1&&/\//.test(t)&&P[0]>P[1]&&P[1]>=20&&(P[0]>=60||/㎡|m/i.test(t+hp))){p=P[0]/PY;e=e||P[1]}else if(/㎡|m2|m²/i.test(t+hp))p=P[0]/PY;else p=P[0]}
+ if(P.length){const t=String(py),q=t.match(/(\d+(?:\.\d+)?)\s*평/);if(q)p=+q[1];else if(P.length>1&&/\//.test(t)&&P[0]>P[1]&&P[1]>=20&&(P[0]>=60||/㎡|m/i.test(t+hp))){p=P[0]/PY;e=e||P[1]}else if(/㎡|m2|m²/i.test(t+hp)||/공급|면적/.test(hp)&&!/평/.test(hp))p=P[0]/PY;else p=P[0]}
  return{ex:r1(e),py:Math.round(p)}}
 function parse(rows){const n=r=>Array.from(r,c=>String(c??'').replace(/\s/g,''));
  const h=rows.findIndex(r=>{const t=n(r);return t.some(c=>/^단지|아파트명/.test(c))&&t.some(c=>/^매매/.test(c))});if(h<0)throw Error('단지명과 매매가 칸을 찾지 못했어요.');
  const H=n(rows[h]),f=(re,no)=>H.findIndex(c=>re.test(c)&&!(no&&no.test(c)));
- const I={si:f(/^(시|시도|시\/도)$/),gu:f(/^(구|군|구군|시군구)$/),dong:f(/^(동|읍면동|법정동|법정동명)$/),name:f(/^단지|아파트명/),year:f(/연식|준공|입주|년도|연도/),units:f(/세대/,/면적|평형/),py:f(/평형|^평수|^평$|공급/,/전용|평당|평균/),ex:f(/전용/,/세대|율/),sale:f(/^매매/,/전세|율/),rent:f(/^전세/,/율/),hi:f(/^전고|^고점/),lo:f(/^전저|^저점/)};
+ const I={si:f(/^(시|시도|시\/도)$/),gu:f(/^(구|군|구군|시군구)$/),dong:f(/^(동|읍면동|법정동|법정동명)$/),name:f(/^단지|아파트명/),year:f(/연식|준공|입주|년도|연도/),units:f(/세대/,/면적|평형/),py:(i=>i>=0?i:f(/공급/,/전용|세대|평당|평균/))(f(/평형|^평수|^평$/,/전용|평당|평균/)),ex:f(/전용/,/세대|율/),sale:f(/^매매/,/전세|율/),rent:f(/^전세/,/율/),hi:f(/^전고|^고점/),lo:f(/^전저|^저점/)};
  const M=new Map();for(const r of rows.slice(h+1)){const g=k=>I[k]<0?'':r[I[k]],name=String(g('name')??'').trim(),sale=won(g('sale'));if(!name||!sale)continue;
   const dong=String(g('dong')??'').trim(),area=[g('si'),g('gu'),dong].map(x=>String(x??'').trim()).filter(Boolean).join(' '),key=area+'|'+name;
   const d={key,name,area,dong,year:yr(g('year')),units:num(g('units')),...size(g('ex'),g('py'),I.ex<0?'':H[I.ex],I.py<0?'':H[I.py]),sale,rent:won(g('rent')),hi:won(g('hi')),lo:won(g('lo')),lat:null,lng:null};
